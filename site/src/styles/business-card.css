@@ -73,9 +73,19 @@ button:active { transform: translateY(1px); }
 .business-card { width: calc(590 * var(--u)); height: calc(382 * var(--u)); position: relative; isolation: isolate; border-radius: 5px; box-shadow: 0 1px 1px #0003, 0 3px 6px -3px #0004; will-change: transform; }
 /* Shadow pool on the surface beneath the card. It stays put while the card turns, and only translates and scales with the tilt values set by CardTilt. */
 .business-card::before { content: ""; position: absolute; left: 1%; right: 1%; top: 66%; height: 52%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgb(0 0 0 / .46), rgb(0 0 0 / .28) 42%, rgb(0 0 0 / .1) 74%, rgb(0 0 0 / 0) 100%); opacity: calc(1 - var(--tilt-m, 0) * .05); transform: translate3d(var(--shx, 0px), var(--shy, 0px), 0) scale(var(--shs, 1)); }
-.card-turn { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 560ms cubic-bezier(.45, .05, .2, 1); }
+/* --turn-edge-on is when the 560ms curve below passes 90deg (progress .5 is reached at 36% of the time, not 50%). */
+.card-turn { --turn-edge-on: 203ms; width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 560ms cubic-bezier(.45, .05, .2, 1); }
 .card-turn.is-turned { transform: rotateY(180deg); }
-.card-face { position: absolute; inset: 0; border-radius: 5px; backface-visibility: hidden; background-color: var(--paper); background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.028' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E"); border: 1px solid #ffffff60; }
+/* Each face is its own stacking context. The back already is one through its rotateY; the front is not (no transform, z-index auto),
+   so its z-indexed print would join card-turn's preserve-3d context as a separate layer. WebKit then does not cull it with the face,
+   and the front's text and photo show mirrored through the back. isolation keeps the print inside the face, behind its backface culling. */
+.card-face { position: absolute; inset: 0; isolation: isolate; border-radius: 5px; backface-visibility: hidden; background-color: var(--paper); background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.028' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E"); border: 1px solid #ffffff60; }
+/* Only the face turned toward the reader is painted. WebKit does not reliably cull a face by backface-visibility: the turned-away face's
+   print can show mirrored through the other, and after the turn settles back to no transform the back stays painted over the front.
+   So the swap is explicit, at the instant the card is edge-on. The outgoing face stays up until then, then hides. The incoming face is
+   rendered but transparent until then, not visibility:hidden, because the route moves focus into it as soon as it becomes active. */
+.card-face { transition: opacity 0s linear var(--turn-edge-on, 0s); }
+.card-face[aria-hidden="true"] { visibility: hidden; opacity: 0; transition: visibility 0s linear var(--turn-edge-on, 0s), opacity 0s linear var(--turn-edge-on, 0s); }
 /* A faint sheen on the paper, under the type. It drifts a few percent with the tilt values and is static without them. */
 .card-face::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: radial-gradient(ellipse 72% 64% at var(--lx, 50%) var(--ly, 38%), rgb(255 255 250 / .28), rgb(255 255 250 / 0) 80%); opacity: calc(.6 + var(--tilt-m, 0) * .18); }
 /* Fibres and warm pressure variation sit below the selectable print, on both faces. */
